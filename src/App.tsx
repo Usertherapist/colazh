@@ -870,7 +870,6 @@ function TextModal({
           </div>
         </div>
 
-        {savedMsg && <div className="saved-note">{savedMsg}</div>}
         <div className="actions">
           <button
             className="btn primary big"
