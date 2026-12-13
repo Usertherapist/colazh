@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { Directory, Filesystem } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
 import {
   ArrowLeftRight, Check, Copy, Download, FlipHorizontal2, FlipVertical2,
   ImagePlus, Images, LayoutGrid, Plus, RectangleHorizontal, RotateCcw,
@@ -867,6 +870,7 @@ function TextModal({
           </div>
         </div>
 
+        {savedMsg && <div className="saved-note">{savedMsg}</div>}
         <div className="actions">
           <button
             className="btn primary big"
@@ -907,17 +911,60 @@ function ExportModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, fmt])
 
+  const isNative = Capacitor.isNativePlatform()
   const ext = fmt === 'image/png' ? 'png' : 'jpg'
   const name = `colazh-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${ext}`
   const file = blob ? new File([blob], name, { type: fmt }) : null
-  const canShare = !!file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
+  const canShare = isNative || (!!file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] }))
+  const [savedMsg, setSavedMsg] = useState('')
 
-  const download = () => {
+  const blobToBase64 = (b: Blob) =>
+    new Promise<string>((res, rej) => {
+      const fr = new FileReader()
+      fr.onload = () => res(String(fr.result).split(',')[1] ?? '')
+      fr.onerror = rej
+      fr.readAsDataURL(b)
+    })
+
+  const download = async () => {
+    if (!blob) return
+    if (isNative) {
+      try {
+        const data = await blobToBase64(blob)
+        await Filesystem.writeFile({
+          path: `Colazh/${name}`,
+          data,
+          directory: Directory.Documents,
+          recursive: true,
+        })
+        setSavedMsg('در پوشه Documents/Colazh ذخیره شد ✓')
+      } catch {
+        // Fallback: open native share sheet so user can save directly
+        await share()
+      }
+      return
+    }
     const a = document.createElement('a')
     a.href = url; a.download = name
     document.body.appendChild(a); a.click(); a.remove()
   }
-  const share = async () => { try { await navigator.share({ files: [file!], title: 'Colazh' }) } catch { /* cancelled */ } }
+
+  const share = async () => {
+    if (!blob) return
+    if (isNative) {
+      try {
+        const data = await blobToBase64(blob)
+        const res = await Filesystem.writeFile({
+          path: name,
+          data,
+          directory: Directory.Cache,
+        })
+        await Share.share({ title: 'Colazh', files: [res.uri] })
+      } catch { /* cancelled */ }
+      return
+    }
+    try { await navigator.share({ files: [file!], title: 'Colazh' }) } catch { /* cancelled */ }
+  }
 
   return (
     <div className="modal" onClick={onClose}>
@@ -940,6 +987,7 @@ function ExportModal({
             </button>
           ))}
         </div>
+        {savedMsg && <div className="saved-note">{savedMsg}</div>}
         <div className="actions">
           <button className="btn primary big" disabled={busy || !url} onClick={download}>
             <Download size={18} /> دانلود عکس

@@ -36,14 +36,33 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Build Debug APK
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore "$GITHUB_WORKSPACE/colazh-release.jks" \
+            -alias colazh \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "ColazhRelease2026!" \
+            -keypass "ColazhRelease2026!" \
+            -dname "CN=Colazh, OU=Mobile, O=Colazh, L=Tehran, C=IR"
+
+      - name: Build Signed Release APK
         working-directory: android
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/colazh-release.jks
+          KEYSTORE_PASSWORD: ${{ 'ColazhRelease2026!' }}
+          KEY_ALIAS: colazh
+          KEY_PASSWORD: ${{ 'ColazhRelease2026!' }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Colazh.apk
+      - name: Prepare Release APK
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Colazh.apk
+          ls -lh Colazh.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -55,7 +74,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
-          name: Colazh Android APK (Latest)
-          body: "آخرین نسخه فایل نصبی اندروید (APK) اپلیکیشن کلاژ ساز Colazh."
+          name: Colazh Android APK (v1.1.0 Release)
+          body: "نسخه Release امضاشده اپلیکیشن کلاژ ساز Colazh (سازگار با اندروید ۸ به بالا از جمله اندروید ۱۲ و شیائومی)."
           files: Colazh.apk
           make_latest: true

@@ -678,6 +678,7 @@ button:disabled { opacity: 0.38; cursor: default; }
 }
 .qualities { display: flex; gap: 8px; margin: 14px 0; overflow-x: auto; scrollbar-width: none; }
 .qualities::-webkit-scrollbar { display: none; }
+.saved-note { text-align: center; font-size: 13px; color: #3ecf8e; font-weight: 600; margin-bottom: 8px; }
 .actions { display: flex; gap: 10px; margin-top: 10px; }
 .actions .btn { flex: 1; }
 
