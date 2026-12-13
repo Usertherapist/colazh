@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/cell.tsx","./src/exporter.ts","./src/images.ts","./src/main.tsx","./src/model.ts"],"version":"5.6.3"}
+{"root":["./src/app.tsx","./src/cell.tsx","./src/dividerlayer.tsx","./src/overlaylayer.tsx","./src/exporter.ts","./src/images.ts","./src/main.tsx","./src/model.ts"],"version":"5.6.3"}

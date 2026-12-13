@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Colazh</string>
+    <string name="title_activity_main">Colazh</string>
+    <string name="package_name">app.colazh.collage</string>
+    <string name="custom_url_scheme">app.colazh.collage</string>
+</resources>

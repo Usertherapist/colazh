@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { clamp, clampT, MAX_ZOOM, type CellState, type Photo, type Transform } from './model'
+import { Plus } from 'lucide-react'
+import { clamp, clampT, effectiveSize, getFilterCss, MAX_ZOOM, type CellState, type Photo, type Transform } from './model'
 
 interface Props {
   index: number
@@ -13,10 +14,14 @@ interface Props {
   onDropPhoto: (i: number, photoId: string) => void
 }
 
-type Gesture = { mode: 'pan' | 'pinch'; s: number; tx: number; ty: number; px: number; py: number; dist: number; cx: number; cy: number }
+type Gesture = {
+  mode: 'pan' | 'pinch'
+  s: number; tx: number; ty: number
+  px: number; py: number; dist: number; cx: number; cy: number
+}
 
 export default function Cell(p: Props) {
-  const { photo, w, h, index } = p
+  const { photo, w, h, index, state } = p
   const ref = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
   const live = useRef<Transform>({ s: 1, tx: 0, ty: 0 })
@@ -27,27 +32,39 @@ export default function Cell(p: Props) {
   const props = useRef(p)
   props.current = p
 
-  const cover = photo ? Math.max(w / photo.w, h / photo.h) : 1
+  const rot = state.rot ?? 0
+  const flipX = state.flipX ?? false
+  const flipY = state.flipY ?? false
+  const filterCss = getFilterCss(state.filter)
+
+  const cover = photo ? (() => {
+    const { ew, eh } = effectiveSize(photo.w, photo.h, rot)
+    return Math.max(w / ew, h / eh)
+  })() : 1
+
   const iw = photo ? photo.w * cover : 0
   const ih = photo ? photo.h * cover : 0
-  const fix = (v: Transform) => (photo ? clampT(v, w, h, photo.w, photo.h) : v)
+  const fix = (v: Transform) => (photo ? clampT(v, w, h, photo.w, photo.h, rot) : v)
 
   const apply = () => {
     const el = imgRef.current
     if (!el) return
     const { s, tx, ty } = live.current
-    el.style.transform = `translate3d(${-iw / 2 + tx * w}px, ${-ih / 2 + ty * h}px, 0) scale(${s})`
+    const sx = s * (flipX ? -1 : 1)
+    const sy = s * (flipY ? -1 : 1)
+    el.style.transform = `translate3d(${tx * w}px, ${ty * h}px, 0) scale(${sx}, ${sy}) rotate(${rot}deg) translate(-50%, -50%)`
   }
+
   const schedule = () => {
     cancelAnimationFrame(raf.current)
     raf.current = requestAnimationFrame(apply)
   }
 
   useLayoutEffect(() => {
-    live.current = fix({ s: p.state.s, tx: p.state.tx, ty: p.state.ty })
+    live.current = fix({ s: state.s, tx: state.tx, ty: state.ty })
     apply()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.state.s, p.state.tx, p.state.ty, w, h, photo?.id])
+  }, [state.s, state.tx, state.ty, rot, flipX, flipY, w, h, photo?.id])
 
   // Mouse-wheel / trackpad zoom (desktop)
   useEffect(() => {
@@ -70,7 +87,7 @@ export default function Cell(p: Props) {
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => { el.removeEventListener('wheel', onWheel); clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w, h, photo?.id, index])
+  }, [w, h, photo?.id, index, rot, flipX, flipY])
 
   const begin = () => {
     const arr = [...pts.current.values()]
@@ -78,7 +95,11 @@ export default function Cell(p: Props) {
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2
     if (arr.length >= 2) {
       const [a, b] = arr
-      g.current = { mode: 'pinch', ...live.current, px: (a.x + b.x) / 2 - cx, py: (a.y + b.y) / 2 - cy, dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx, cy }
+      g.current = {
+        mode: 'pinch', ...live.current,
+        px: (a.x + b.x) / 2 - cx, py: (a.y + b.y) / 2 - cy,
+        dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx, cy,
+      }
       moved.current = true
     } else if (arr.length === 1) {
       g.current = { mode: 'pan', ...live.current, px: arr[0].x, py: arr[0].y, dist: 1, cx, cy }
@@ -140,9 +161,15 @@ export default function Cell(p: Props) {
       }}
     >
       {photo ? (
-        <img ref={imgRef} src={photo.url} alt="" draggable={false} style={{ width: iw, height: ih }} />
+        <img
+          ref={imgRef}
+          src={photo.url}
+          alt=""
+          draggable={false}
+          style={{ width: iw, height: ih, filter: filterCss === 'none' ? undefined : filterCss }}
+        />
       ) : (
-        <span className="plus">+</span>
+        <span className="plus"><Plus size={24} strokeWidth={2.2} /></span>
       )}
     </div>
   )
